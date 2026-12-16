@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "rollID": "앱에서 복사한 롤 ID로 바꾸세요",
+  "frames": [
+    {
+      "number": 1,
+      "capturedAt": "2026-10-27T10:00:00+09:00",
+      "latitude": 37.5665,
+      "longitude": 126.978,
+      "lens": "50mm f/1.8",
+      "aperture": "5.6",
+      "shutter": "1/250",
+      "notes": "합성 테스트 이미지"
+    },
+    {
+      "number": 2,
+      "capturedAt": "2026-10-27T10:05:00+09:00",
+      "latitude": 37.5665,
+      "longitude": 126.978,
+      "lens": "50mm f/1.8",
+      "aperture": "5.6",
+      "shutter": "1/250",
+      "notes": "합성 테스트 이미지"
+    },
+    {
+      "number": 3,
+      "capturedAt": "2026-10-27T10:10:00+09:00",
+      "latitude": 37.5665,
+      "longitude": 126.978,
+      "lens": "50mm f/1.8",
+      "aperture": "5.6",
+      "shutter": "1/250",
+      "notes": "합성 테스트 이미지"
+    }
+  ]
+}
