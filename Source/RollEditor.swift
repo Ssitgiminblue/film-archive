@@ -56,10 +56,13 @@ struct RollEditor: View {
             Text("필름 감도 (판형) (현상 방법) - 번째 번호 · 35mm는 생략").font(.caption2).foregroundStyle(
               .secondary)
           }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(
-            .orange.opacity(0.07)
-          ).clipShape(RoundedRectangle(cornerRadius: 12))
+            FilmTheme.accent.opacity(0.08)
+          ).clipShape(RoundedRectangle(cornerRadius: 12)).overlay {
+            RoundedRectangle(cornerRadius: 12)
+              .strokeBorder(FilmTheme.accent.opacity(0.24), lineWidth: 0.75)
+          }
           VStack(alignment: .leading, spacing: 14) {
-            Text("필름").font(.headline)
+            SectionHeaderLabel(title: "필름", icon: "film")
             HStack(alignment: .top, spacing: 16) {
               field("필름 이름", hint: "Kodak UltraMax", text: $draft.value.film)
               field("감도", hint: "400 / 250D / 800T", text: optional(\.filmSpeed)).frame(width: 175)
@@ -95,7 +98,7 @@ struct RollEditor: View {
           }
           Divider()
           VStack(alignment: .leading, spacing: 14) {
-            Text("촬영 · 보관").font(.headline)
+            SectionHeaderLabel(title: "촬영 · 보관", icon: "camera.aperture")
             if !isNew, let date = ISO8601DateFormatter().date(from: original.created) {
               LabeledContent("추가된 시간", value: date.formatted(date: .numeric, time: .shortened))
                 .font(.caption).foregroundStyle(.secondary)

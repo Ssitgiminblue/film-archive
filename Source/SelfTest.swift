@@ -37,6 +37,7 @@ import Vision
         && !summary.contains("\n"), "single-line metadata summary")
     try RollNamingTests.run()
     try RollDraftTests.run()
+    try HelperTests.run()
     try check(
       MapPoint(91, 0) == nil && MapPoint(.nan, 0) == nil && MapPoint(nil, 0) == nil,
       "invalid map coordinates")

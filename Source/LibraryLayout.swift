@@ -67,11 +67,9 @@ extension ArchiveStore {
         }
       }
       guard !changes.isEmpty else { return 0 }
-      try exec("BEGIN IMMEDIATE")
-      do {
+      try inTransaction {
         for (frame, _) in changes { try save(frame) }
-        try exec("COMMIT")
-      } catch { try? exec("ROLLBACK"); throw error }
+      }
       try recover()
       // Remove empty former roll directories, never unrelated files.
       for (_, old) in changes {

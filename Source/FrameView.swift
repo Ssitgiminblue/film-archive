@@ -8,13 +8,13 @@ struct FrameView: View {
   @State private var frame: Frame
   @State private var lat: String
   @State private var lon: String
-  @State private var showLocation = false
   @State private var showFile = false
   @State private var originalConfirm = false
   @State private var conflict = false
   @State private var showInspector = false
   @State private var showMetadataEditor = false
   @State private var ownLocationUpdate: Frame?
+
   init(model: AppModel, roll: Roll, frame: Frame) {
     self.model = model
     self.roll = roll
@@ -22,76 +22,112 @@ struct FrameView: View {
     _frame = State(initialValue: frame)
     _lat = State(initialValue: Self.coordinate(frame.latitude))
     _lon = State(initialValue: Self.coordinate(frame.longitude))
-    _showLocation = State(initialValue: frame.latitude != nil)
   }
+
   private static func coordinate(_ value: Double?) -> String { value.map { String($0) } ?? "" }
+
   private var dirty: Bool {
     frame != savedFrame || lat != Self.coordinate(savedFrame.latitude)
       || lon != Self.coordinate(savedFrame.longitude)
   }
+
   private var canWriteOriginal: Bool {
-    guard let path = frame.originalPath else { return false }
-    return ["jpg", "jpeg", "tif", "tiff"].contains(
-      URL(fileURLWithPath: path).pathExtension.lowercased())
+    MetadataFormatting.isOriginalWritable(path: frame.originalPath)
   }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      HStack {
-        Text(String(format: "프레임 %02d", frame.number)).font(.headline)
+      HStack(spacing: 8) {
+        Text(String(format: "FRAME %02d", frame.number))
+          .font(.system(size: 12, weight: .bold, design: .monospaced))
+          .padding(.horizontal, 9)
+          .padding(.vertical, 4)
+          .background(FilmTheme.surface, in: RoundedRectangle(cornerRadius: FilmTheme.pillRadius))
+          .overlay {
+            RoundedRectangle(cornerRadius: FilmTheme.pillRadius)
+              .strokeBorder(FilmTheme.hairline, lineWidth: 0.75)
+          }
+        if dirty {
+          Text("저장 전")
+            .font(.caption.weight(.medium))
+            .foregroundStyle(FilmTheme.accent)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .background(FilmTheme.accent.opacity(0.12), in: Capsule())
+        }
         Spacer()
-        if dirty { Text("저장 전").font(.caption).foregroundStyle(.orange) }
         Button {
           showInspector = true
         } label: {
           Label("촬영 위치", systemImage: "mappin.and.ellipse")
         }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        Button {
+          showMetadataEditor = true
+        } label: {
+          Label("메타데이터", systemImage: "slider.horizontal.3")
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
       }
-      if let url = model.store.imageURL(frame) {
-        ScanViewer(url: url).frame(maxWidth: .infinity, maxHeight: .infinity)
-      } else {
-        Label("스캔을 가져오면 사진이 여기에 표시됩니다.", systemImage: "photo")
-          .foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+      Group {
+        if let url = model.store.imageURL(frame) {
+          ScanViewer(url: url).frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+          Label("스캔을 가져오면 사진이 여기에 표시됩니다.", systemImage: "photo")
+            .foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+      }
+      .background(FilmTheme.darkroomCanvas, in: RoundedRectangle(cornerRadius: FilmTheme.cardRadius))
+      .clipShape(RoundedRectangle(cornerRadius: FilmTheme.cardRadius))
+      .overlay {
+        RoundedRectangle(cornerRadius: FilmTheme.cardRadius)
+          .strokeBorder(FilmTheme.hairline, lineWidth: 0.75)
       }
       HStack(spacing: 10) {
         ScrollView(.horizontal, showsIndicators: false) {
-          Text(FrameSummary.text(frame: savedFrame, roll: roll)).font(.caption).foregroundStyle(
-            .secondary
-          )
-          .lineLimit(1).fixedSize(horizontal: true, vertical: false).textSelection(.enabled)
+          Text(FrameSummary.text(frame: savedFrame, roll: roll))
+            .font(.system(size: 12, design: .monospaced))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .textSelection(.enabled)
         }
         Button {
           showMetadataEditor = true
         } label: {
           Image(systemName: "square.and.pencil")
+            .foregroundStyle(.secondary)
         }.buttonStyle(.plain).help("메타데이터 편집 및 파일에 기록")
-      }.frame(height: 26)
+      }
+      .padding(.horizontal, 12)
+      .padding(.vertical, 7)
+      .background(FilmTheme.surface, in: RoundedRectangle(cornerRadius: 8))
+      .overlay {
+        RoundedRectangle(cornerRadius: 8).strokeBorder(FilmTheme.hairline, lineWidth: 0.5)
+      }
     }.padding(.horizontal, 16).padding(.bottom, 8)
       .sheet(isPresented: $showInspector) {
-        VStack(spacing: 0) {
-          HStack {
-            Text("프레임 \(frame.number) · 촬영 위치").font(.title2.bold())
-            Spacer()
-            Button("완료") { showInspector = false }
-          }.padding(20)
-          Divider()
-          ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-              LocationPicker(model: model, latitude: $lat, longitude: $lon)
-              Button("위치 저장") { saveLocation() }.buttonStyle(.borderedProminent)
-            }.padding(20)
-          }.disabled(model.working)
-        }.frame(width: 560, height: 680)
+        FrameSheetContainer(
+          title: "프레임 \(frame.number) · 촬영 위치",
+          disabled: model.working,
+          onDone: { showInspector = false }
+        ) {
+          VStack(alignment: .leading, spacing: 16) {
+            LocationPicker(model: model, latitude: $lat, longitude: $lon)
+            Button("위치 저장") { saveLocation() }.buttonStyle(.borderedProminent)
+          }
+        }
       }
       .sheet(isPresented: $showMetadataEditor) {
-        VStack(spacing: 0) {
-          HStack {
-            Text("프레임 \(frame.number) · 메타데이터").font(.title2.bold())
-            Spacer()
-            Button("완료") { showMetadataEditor = false }
-          }.padding(20)
-          Divider()
-          ScrollView { inspectorContent.padding(20) }.disabled(model.working)
-        }.frame(width: 560, height: 680)
+        FrameSheetContainer(
+          title: "프레임 \(frame.number) · 메타데이터",
+          disabled: model.working,
+          onDone: { showMetadataEditor = false }
+        ) {
+          inspectorContent
+        }
       }
       .onChange(of: savedFrame) { old, new in
         if new == ownLocationUpdate {
@@ -122,11 +158,12 @@ struct FrameView: View {
         Text("같은 폴더에 변경 전 백업을 만듭니다. GPS가 기록된 사진을 공유하면 촬영 위치도 공개됩니다.\n\(frame.originalPath ?? "")")
       }
   }
+
   private var inspectorContent: some View {
     VStack(alignment: .leading, spacing: 18) {
       if conflict {
         VStack(alignment: .leading, spacing: 8) {
-          Text("가져온 기록이 변경되었습니다. 편집 중인 내용을 확인하세요.").font(.caption).foregroundStyle(.orange)
+          Text("가져온 기록이 변경되었습니다. 편집 중인 내용을 확인하세요.").font(.caption).foregroundStyle(FilmTheme.warning)
           Button("가져온 기록으로 다시 불러오기") { accept(savedFrame) }
         }
       }
@@ -148,7 +185,6 @@ struct FrameView: View {
           }
         }
         TextField("촬영 메모", text: $frame.notes, axis: .vertical).lineLimit(2...4)
-
       }
       HStack {
         Button("촬영 기록 저장") { saveRecord() }.disabled(!dirty || model.working)
@@ -175,29 +211,34 @@ struct FrameView: View {
       }
     }.textFieldStyle(.roundedBorder)
   }
+
   private func accept(_ value: Frame) {
     frame = value
     lat = Self.coordinate(value.latitude)
     lon = Self.coordinate(value.longitude)
     conflict = false
   }
+
   private func collect() throws {
-    if !lat.isEmpty, Double(lat) == nil { throw ArchiveError("위도는 숫자로 입력하세요.") }
-    if !lon.isEmpty, Double(lon) == nil { throw ArchiveError("경도는 숫자로 입력하세요.") }
-    frame.latitude = Double(lat)
-    frame.longitude = Double(lon)
+    let (parsedLat, parsedLon) = try FrameValidation.parseCoordinates(
+      latitudeText: lat, longitudeText: lon)
+    frame.latitude = parsedLat
+    frame.longitude = parsedLon
     try model.validate(frame)
   }
+
   private func saveLocation() {
     model.perform {
-      if !lat.isEmpty, Double(lat) == nil { throw ArchiveError("위도는 숫자로 입력하세요.") }
-      if !lon.isEmpty, Double(lon) == nil { throw ArchiveError("경도는 숫자로 입력하세요.") }
+      let (parsedLat, parsedLon) = try FrameValidation.parseCoordinates(
+        latitudeText: lat, longitudeText: lon)
       var updated = savedFrame
-      updated.latitude = Double(lat)
-      updated.longitude = Double(lon)
+      updated.latitude = parsedLat
+      updated.longitude = parsedLon
       try model.validate(updated)
       ownLocationUpdate = updated
-      do { try model.save(updated) } catch {
+      do {
+        try model.save(updated)
+      } catch {
         ownLocationUpdate = nil
         throw error
       }
@@ -205,6 +246,7 @@ struct FrameView: View {
       lon = Self.coordinate(updated.longitude)
     }
   }
+
   private func saveRecord() {
     model.perform {
       try collect()
@@ -214,6 +256,7 @@ struct FrameView: View {
       conflict = false
     }
   }
+
   private func exportXMP() {
     model.perform {
       try collect()
@@ -225,6 +268,7 @@ struct FrameView: View {
       model.status = "XMP 파일 저장 완료"
     }
   }
+
   private func exportJPEG() {
     model.perform {
       try collect()
@@ -238,5 +282,24 @@ struct FrameView: View {
       try Imaging.xmp(frame, roll).write(to: out.appendingPathExtension("xmp"), options: .atomic)
       model.status = "EXIF JPEG 사본과 XMP 저장 완료"
     }
+  }
+}
+
+private struct FrameSheetContainer<Content: View>: View {
+  let title: String
+  let disabled: Bool
+  let onDone: () -> Void
+  @ViewBuilder let content: () -> Content
+
+  var body: some View {
+    VStack(spacing: 0) {
+      HStack {
+        Text(title).font(.title2.bold())
+        Spacer()
+        Button("완료", action: onDone)
+      }.padding(20)
+      Divider()
+      ScrollView { content().padding(20) }.disabled(disabled)
+    }.frame(width: 560, height: 680)
   }
 }

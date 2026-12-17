@@ -1,0 +1,26 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Build artifacts & Swift caches
+build/
+.build/
+DerivedData/
+*.xcarchive
+*.dSYM/
+*.dSYM
+
+# Generated modulemap (written by build.sh with local SDK path)
+Source/CSQLite/module.modulemap
+
+# Local runtime / backup state / secrets
+.backup-state.json
+.backup-digests.json
+.drive-library-id
+.drive-backup.lock
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.filmarchive-backup-*

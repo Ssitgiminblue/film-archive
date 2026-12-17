@@ -66,7 +66,7 @@ import SwiftUI
   }
   var body: some Scene {
     WindowGroup("필름 아카이브") {
-      ContentView(model: model).tint(.orange).onOpenURL { url in
+      ContentView(model: model).tint(FilmTheme.accent).onOpenURL { url in
         if url.scheme == "filmarchive", url.host == "roll" {
           let id = url.lastPathComponent
           if model.rolls.contains(where: { $0.id == id }) {

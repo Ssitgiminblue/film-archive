@@ -69,14 +69,7 @@ extension Roll {
   static func nextNumber(for candidate: Roll, among rolls: [Roll]) -> Int {
     let numbers = rolls.filter { $0.id != candidate.id }.map { $0.preparedForEditing() }.filter {
       $0.namingFamily == candidate.namingFamily
-    }.compactMap { roll -> Int? in
-      if let n = roll.rollNumber { return n }
-      guard
-        let range = roll.title.range(
-          of: #" - ([0-9]+)(?:\s*\([^)]*\))?$"#, options: .regularExpression)
-      else { return 1 }
-      return Int(roll.title[range].dropFirst(3).prefix(while: { $0.isNumber }))
-    }
+    }.map { $0.rollNumber ?? $0.ordinalInTitle ?? 1 }
     return (numbers.max() ?? 0) + 1
   }
 }

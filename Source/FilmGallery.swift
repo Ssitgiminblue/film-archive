@@ -45,10 +45,12 @@ struct FilmGallery: View {
             .frame(maxWidth: .infinity).padding(.top, 70)
         } else if ready {
           LazyVStack(alignment: .leading, spacing: 26) {
-            HStack {
-              Text("CONTACT SHEET").font(.system(size: 10, weight: .semibold, design: .monospaced)).tracking(2)
+            HStack(spacing: 8) {
+              Circle().fill(FilmTheme.accent).frame(width: 6, height: 6)
+              Text("CONTACT SHEET").font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(2)
               Spacer()
-              Text("\(frames.count) 프레임 · V 집중 보기").font(.caption)
+              Text("\(frames.count) FRAMES · V 집중 보기")
+                .font(.system(size: 11, design: .monospaced))
             }.foregroundStyle(.secondary).padding(.bottom, 2)
             ForEach(GalleryRow.arrange(frames, aspects: aspects, width: max(1, geometry.size.width - 12))) { row in
               HStack(alignment: .top, spacing: 14) {
@@ -86,8 +88,10 @@ struct FilmGallery: View {
   }
   private func tile(_ frame: Frame, width: CGFloat, height: CGFloat) -> some View {
     let active = hovered == frame.id || selected == frame.id
+    let exposure = [frame.aperture.isEmpty ? nil : "f/\(frame.aperture)", frame.shutter.isEmpty ? nil : frame.shutter]
+      .compactMap { $0 }.joined(separator: " ")
     return Button { open(frame) } label: {
-      VStack(alignment: .leading, spacing: 9) {
+      VStack(alignment: .leading, spacing: 8) {
         Group {
           if let url = store.imageURL(frame) {
             ImagePreview(url: url, pixels: 600)
@@ -97,21 +101,33 @@ struct FilmGallery: View {
           }
         }
         .frame(width: width, height: height)
-        .background(.black.opacity(0.06))
-        .clipShape(RoundedRectangle(cornerRadius: 3))
+        .background(FilmTheme.darkroomCanvas)
+        .clipShape(RoundedRectangle(cornerRadius: FilmTheme.thumbRadius))
         .overlay {
-          RoundedRectangle(cornerRadius: 3).strokeBorder(active ? Color.orange.opacity(0.85) : .clear, lineWidth: 1.5)
+          RoundedRectangle(cornerRadius: FilmTheme.thumbRadius)
+            .strokeBorder(active ? FilmTheme.accent : FilmTheme.hairline, lineWidth: active ? 1.75 : 0.75)
         }
+        .shadow(color: .black.opacity(active ? 0.22 : 0.08), radius: active ? 8 : 3, y: active ? 3 : 1)
         HStack(spacing: 6) {
           Text(String(format: "%02d", frame.number))
-            .font(.system(size: 11, weight: .medium, design: .monospaced))
-          Rectangle().fill(active ? Color.orange : Color.secondary.opacity(0.2)).frame(height: 1)
-          if frame.latitude != nil { Image(systemName: "location.fill").font(.system(size: 9)) }
+            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+          Rectangle().fill(active ? FilmTheme.accent : FilmTheme.hairline).frame(height: 1)
+          if !exposure.isEmpty {
+            Text(exposure)
+              .font(.system(size: 10, design: .monospaced))
+              .lineLimit(1)
+          }
+          if !frame.notes.isEmpty { Image(systemName: "text.alignleft").font(.system(size: 9)) }
+          if frame.latitude != nil {
+            Image(systemName: "location.fill").font(.system(size: 9))
+              .foregroundStyle(active ? FilmTheme.accent : .secondary)
+          }
         }.foregroundStyle(active ? Color.primary : Color.secondary)
       }.frame(width: width)
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
+    .animation(.easeOut(duration: 0.14), value: active)
     .onHover { hovered = $0 ? frame.id : (hovered == frame.id ? nil : hovered) }
     .accessibilityLabel("프레임 \(frame.number)")
     .help("프레임 \(frame.number) · 클릭하여 집중 보기")

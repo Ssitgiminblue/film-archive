@@ -73,7 +73,7 @@ struct StripView: View {
           }
         }
       }
-      Text(error).foregroundStyle(.orange).font(.caption)
+      Text(error).foregroundStyle(FilmTheme.warning).font(.caption)
       HStack {
         Button("닫기") { dismiss() }
         Spacer()

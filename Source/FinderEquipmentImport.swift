@@ -32,13 +32,11 @@ extension ArchiveStore {
     if count > 0 {
       let backup = root.appendingPathComponent("backups/before-equipment-" + UUID().uuidString)
       try snapshot(to: backup, copyImages: false)
-      try exec("BEGIN IMMEDIATE")
-      do {
+      try inTransaction {
         // Preserve titles verbatim: this import changes equipment fields only.
         for roll in updatedRolls { try save(roll, id: roll.id) }
         for frame in updatedFrames { try save(frame) }
-        try exec("COMMIT")
-      } catch { try? exec("ROLLBACK"); throw error }
+      }
     }
     try FileManager.default.removeItem(at: pending)
     return count

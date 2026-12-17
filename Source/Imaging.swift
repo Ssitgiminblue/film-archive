@@ -62,21 +62,16 @@ struct Imaging {
     else { throw ArchiveError("JPEG 내보내기 준비 실패") }
     var props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [String: Any] ?? [:]
     var exif = props[kCGImagePropertyExifDictionary as String] as? [String: Any] ?? [:]
-    if !frame.capturedAt.isEmpty, let date = ISO8601DateFormatter().date(from: frame.capturedAt) {
-      let df = DateFormatter()
-      df.locale = Locale(identifier: "en_US_POSIX")
-      df.timeZone = TimeZone(secondsFromGMT: 0)
-      df.dateFormat = "yyyy:MM:dd HH:mm:ss"
-      exif[kCGImagePropertyExifDateTimeOriginal as String] = df.string(from: date)
+    if let exifDate = MetadataFormatting.exifUTCDate(from: frame.capturedAt) {
+      exif[kCGImagePropertyExifDateTimeOriginal as String] = exifDate
       exif["OffsetTimeOriginal"] = "+00:00"
     }
     if !frame.lens.isEmpty { exif[kCGImagePropertyExifLensModel as String] = frame.lens }
-    if let a = Double(frame.aperture), a > 0 { exif[kCGImagePropertyExifFNumber as String] = a }
-    let s = frame.shutter.split(separator: "/").compactMap { Double($0) }
-    if s.count == 2, s[0] > 0, s[1] > 0 {
-      exif[kCGImagePropertyExifExposureTime as String] = s[0] / s[1]
-    } else if s.count == 1, s[0] > 0 {
-      exif[kCGImagePropertyExifExposureTime as String] = s[0]
+    if let aperture = MetadataFormatting.parseAperture(frame.aperture) {
+      exif[kCGImagePropertyExifFNumber as String] = aperture
+    }
+    if let exposure = MetadataFormatting.parseExposureTime(frame.shutter) {
+      exif[kCGImagePropertyExifExposureTime as String] = exposure
     }
     exif[kCGImagePropertyExifUserComment as String] =
       "Roll \(roll.id), frame \(frame.number). \(frame.notes)"
@@ -87,9 +82,9 @@ struct Imaging {
     if let lat = frame.latitude, let lon = frame.longitude {
       var gps = props[kCGImagePropertyGPSDictionary as String] as? [String: Any] ?? [:]
       gps[kCGImagePropertyGPSLatitude as String] = abs(lat)
-      gps[kCGImagePropertyGPSLatitudeRef as String] = lat >= 0 ? "N" : "S"
+      gps[kCGImagePropertyGPSLatitudeRef as String] = MetadataFormatting.gpsLatitudeRef(lat)
       gps[kCGImagePropertyGPSLongitude as String] = abs(lon)
-      gps[kCGImagePropertyGPSLongitudeRef as String] = lon >= 0 ? "E" : "W"
+      gps[kCGImagePropertyGPSLongitudeRef as String] = MetadataFormatting.gpsLongitudeRef(lon)
       props[kCGImagePropertyGPSDictionary as String] = gps
     }
     props[kCGImageDestinationLossyCompressionQuality as String] = 0.97

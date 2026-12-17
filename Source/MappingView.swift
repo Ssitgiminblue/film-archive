@@ -5,6 +5,7 @@ struct MappingView: View {
   @ObservedObject var model: AppModel
   let roll: Roll
   let urls: [URL]
+  var recordOriginalPaths: Bool = true
   @State var numbers: [Int] = []
   @State var error = ""
   @Environment(\.dismiss) var dismiss
@@ -34,7 +35,8 @@ struct MappingView: View {
         Spacer()
         Button("연결 저장") {
           do {
-            try model.map(urls, numbers: numbers, roll: roll)
+            try model.map(
+              urls, numbers: numbers, roll: roll, recordOriginalPaths: recordOriginalPaths)
             dismiss()
           } catch { self.error = error.localizedDescription }
         }.buttonStyle(.borderedProminent)

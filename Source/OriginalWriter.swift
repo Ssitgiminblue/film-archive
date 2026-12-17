@@ -10,20 +10,24 @@ struct OriginalWriter {
         "/opt/homebrew/bin/exiftool", "/usr/local/bin/exiftool",
       ].first { !$0.isEmpty && FileManager.default.isExecutableFile(atPath: $0) }) ?? ""
   }
+
   static func digest(_ url: URL) throws -> String {
     let handle = try FileHandle(forReadingFrom: url)
     defer { try? handle.close() }
     var hash = SHA256()
     while let d = try handle.read(upToCount: 1024 * 1024), !d.isEmpty { hash.update(data: d) }
-    return hash.finalize().map { String(format: "%02x", $0) }.joined()
+    return BackupDigest.hex(hash.finalize())
   }
+
   static func write(_ frame: Frame, roll: Roll) throws -> URL {
-    guard !tool.isEmpty else { throw ArchiveError("원본 기록에는 ExifTool이 필요합니다. 설정의 설치 안내를 확인하세요.") }
+    guard !tool.isEmpty else {
+      throw ArchiveError("원본 기록에는 ExifTool이 필요합니다. 설정의 설치 안내를 확인하세요.")
+    }
     guard let path = frame.originalPath else {
       throw ArchiveError("이 프레임은 스트립에서 생성되었거나 원본 경로가 없습니다. JPEG 사본 내보내기를 사용하세요.")
     }
     let original = URL(fileURLWithPath: path)
-    guard ["jpg", "jpeg", "tif", "tiff"].contains(original.pathExtension.lowercased()) else {
+    guard MetadataFormatting.isOriginalWritable(path: path) else {
       throw ArchiveError("MVP 원본 기록은 JPEG/TIFF만 지원합니다.")
     }
     guard !((try original.resourceValues(forKeys: [.isSymbolicLinkKey])).isSymbolicLink ?? false)
@@ -42,46 +46,31 @@ struct OriginalWriter {
     ]
     if !roll.camera.isEmpty { args.append("-EXIF:Model=\(roll.camera)") }
     if !frame.lens.isEmpty { args.append("-EXIF:LensModel=\(frame.lens)") }
-    if let aperture = Double(frame.aperture), aperture > 0 {
+    if let aperture = MetadataFormatting.parseAperture(frame.aperture) {
       args.append("-EXIF:FNumber=\(aperture)")
     }
-    if !frame.shutter.isEmpty {
-      let values = frame.shutter.split(separator: "/").compactMap { Double($0) }
-      if values.count == 2, values[0] > 0, values[1] > 0 {
-        args.append("-EXIF:ExposureTime=\(values[0]/values[1])")
-      } else if values.count == 1, values[0] > 0 {
-        args.append("-EXIF:ExposureTime=\(values[0])")
-      }
+    if let exposure = MetadataFormatting.parseExposureTime(frame.shutter) {
+      args.append("-EXIF:ExposureTime=\(exposure)")
     }
-    if let date = ISO8601DateFormatter().date(from: frame.capturedAt) {
-      let df = DateFormatter()
-      df.locale = Locale(identifier: "en_US_POSIX")
-      df.timeZone = TimeZone(secondsFromGMT: 0)
-      df.dateFormat = "yyyy:MM:dd HH:mm:ss"
+    if let exifDate = MetadataFormatting.exifUTCDate(from: frame.capturedAt) {
       args += [
-        "-EXIF:DateTimeOriginal=\(df.string(from:date))", "-EXIF:OffsetTimeOriginal=+00:00",
+        "-EXIF:DateTimeOriginal=\(exifDate)", "-EXIF:OffsetTimeOriginal=+00:00",
         "-XMP-exif:DateTimeOriginal=\(frame.capturedAt)",
       ]
     }
     if let lat = frame.latitude, let lon = frame.longitude {
       args += [
-        "-EXIF:GPSLatitude=\(abs(lat))", "-EXIF:GPSLatitudeRef=\(lat >= 0 ? "N":"S")",
-        "-EXIF:GPSLongitude=\(abs(lon))", "-EXIF:GPSLongitudeRef=\(lon >= 0 ? "E":"W")",
+        "-EXIF:GPSLatitude=\(abs(lat))",
+        "-EXIF:GPSLatitudeRef=\(MetadataFormatting.gpsLatitudeRef(lat))",
+        "-EXIF:GPSLongitude=\(abs(lon))",
+        "-EXIF:GPSLongitudeRef=\(MetadataFormatting.gpsLongitudeRef(lon))",
         "-XMP-exif:GPSLatitude=\(lat)", "-XMP-exif:GPSLongitude=\(lon)",
       ]
     }
     args.append(stage.path)
-    let p = Process()
-    p.executableURL = URL(fileURLWithPath: tool)
-    p.arguments = args
-    let pipe = Pipe()
-    p.standardOutput = pipe
-    p.standardError = pipe
-    try p.run()
-    let output = pipe.fileHandleForReading.readDataToEndOfFile()
-    p.waitUntilExit()
-    guard p.terminationStatus == 0 else {
-      throw ArchiveError("ExifTool 실패: \(String(data:output,encoding:.utf8) ?? "")")
+    let result = try Subprocess.run(executable: tool, arguments: args)
+    guard result.status == 0 else {
+      throw ArchiveError("ExifTool 실패: \(result.text)")
     }
     _ = try Imaging.cg(stage)
     guard try digest(original) == before else { throw ArchiveError("작업 중 원본이 바뀌어 기록을 중단했습니다.") }
